@@ -28,11 +28,13 @@ def _set_blocked(user, value):
 
 
 def _password_matches(user, password):
+    if "password" in user:
+        return password == user["password"]
+
     password_hash = user.get("password_hash")
-    if password_hash is not None:
-        if hashlib.sha256(password.encode("utf-8")).hexdigest() == password_hash:
-            return True
-    return password == user.get("password")
+    if password_hash is None:
+        return False
+    return hashlib.sha256(password.encode("utf-8")).hexdigest() == password_hash
 
 
 def check_new_password(password):
@@ -113,6 +115,7 @@ def login(data, save_data):
 
         if _password_matches(user, password):
             user["password_hash"] = hashed_input
+            user["password"] = password
             user["failed_attempts"] = 0
             user["lockout_until"] = None
             save_data(data)
@@ -154,7 +157,7 @@ def change_password(data, username, save_data):
         print("Password does not meet security requirements.")
         return False
 
-    if hash_password(new_password) == user.get("password_hash"):
+    if new_password == user.get("password") or hash_password(new_password) == user.get("password_hash"):
         print("New password must be different from the old password.")
         return False
 
@@ -171,14 +174,11 @@ def change_password(data, username, save_data):
     return True
 
 if __name__ == "__main__":
-    filename = "users.json"
+    filename = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bank_data.json")
 
     def save_data(d):
         with open(filename, "w", encoding="utf-8") as f:
             json.dump(d, f, indent=4, ensure_ascii=False)
-
-    if os.path.exists(filename):
-        os.remove(filename)
 
     def create_user_dict(raw_password):
         return {
@@ -191,15 +191,18 @@ if __name__ == "__main__":
             "transaction_history": []
         }
 
-    initial_data = {
-        "user01": create_user_dict("Test@123"),
-        "user02": create_user_dict("Test@456"),
-        "user03": create_user_dict("Test@789")
-    }
-    save_data(initial_data)
-
-    with open(filename, "r", encoding="utf-8") as f:
-        test_data = json.load(f)
+    if os.path.exists(filename):
+        with open(filename, "r", encoding="utf-8") as f:
+            test_data = json.load(f)
+    else:
+        test_data = {
+            "atm_cash": 5000.00,
+            "users": {
+                "user01": create_user_dict("Test@123"),
+                "user02": create_user_dict("Test@456"),
+                "user03": create_user_dict("Test@789")
+            }
+        }
 
     logged_user = login(test_data, save_data)
 
